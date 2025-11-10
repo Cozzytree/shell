@@ -13,17 +13,13 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 	case "type":
 		if len(cmd.Args) > 0 {
 			subCmd := cmd.Args[0]
-			// e := builtins[subCmd]
-			// if e {
-			// 	outPutChan <- fmt.Appendf(nil, "%s is a shell builtin\n", subCmd)
-			// } else {
+
 			path, ok := findProgram(subCmd)
 			if ok {
 				outPutChan <- fmt.Appendf(nil, "%s is %s\n", subCmd, path)
 			} else {
 				outPutChan <- fmt.Appendf(nil, "%s: not found\n", subCmd)
 			}
-			// }
 		}
 	// case "echo":
 	// 	outPutChan <- fmt.Appendf(nil, "%s\n", strings.Join(cmd.Args, " "))
@@ -63,6 +59,7 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 		}
 	}
 }
+
 func findProgram(programName string) (string, bool) {
 	paths := os.Getenv("PATH")
 	for dir := range strings.SplitSeq(paths, string(os.PathListSeparator)) {
