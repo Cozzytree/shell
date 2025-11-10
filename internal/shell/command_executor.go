@@ -45,7 +45,7 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 				"Program was passed %d args (including program name).\n",
 				len(cmd.Args)+1,
 			)
-			outPutByte = append(outPutByte, fmt.Appendf(nil, "Arg #0 (program name):%s\n", cmd.Name)...)
+			outPutByte = append(outPutByte, fmt.Appendf(nil, "Arg #0 (program name): %s\n", cmd.Name)...)
 			for i, a := range cmd.Args {
 				outPutByte = append(outPutByte, fmt.Appendf(nil, "Arg #%d: %s\n", i+1, a)...)
 			}
