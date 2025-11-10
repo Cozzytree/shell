@@ -2,25 +2,54 @@ package shell
 
 import (
 	"bufio"
+	"fmt"
 	"io"
+	"log"
+	"os"
+	"strconv"
+	"strings"
 )
 
 type Shell struct {
 	reader *bufio.Reader
+	input  *CommmandReader
+	output any
 }
 
 func NewShell(r io.Reader) *Shell {
 	return &Shell{
-		reader: bufio.NewReader(r),
+		input: InitCommandReader(r),
 	}
 }
 
-func (s *Shell) ReadCommand() (string, error) {
-	line, err := s.reader.ReadBytes('\n')
-	if err != nil {
-		return "", err
+func (s *Shell) Run() {
+	for {
+		fmt.Fprint(os.Stdout, "$ ")
+		line, err := s.input.Read()
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		parseCmd := ParseCommand(line)
+
+		switch parseCmd.Name {
+		case "echo":
+			fmt.Fprintf(os.Stdout, "%s\n", strings.Join(parseCmd.Args, " "))
+		case "exit":
+			if len(parseCmd.Args) == 1 {
+				code, err := strconv.Atoi(parseCmd.Args[0])
+				if err != nil {
+					os.Exit(0)
+				} else {
+					os.Exit(code)
+				}
+			} else {
+				os.Exit(0)
+			}
+		default:
+			fmt.Fprintf(os.Stderr, "%s: command not found\n", parseCmd.Name)
+		}
 	}
-	return trimLine(line), nil
 }
 
 func trimLine(line []byte) string {
