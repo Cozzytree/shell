@@ -2,10 +2,8 @@ package shell
 
 import (
 	"bufio"
-	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -50,29 +48,46 @@ func (s *Shell) Run() {
 					fmt.Fprintf(os.Stdout, "%s is a shell builtin\n", subCmd)
 				} else {
 					paths := os.Getenv("PATH")
-
 					found := false
-				outer:
 					for dir := range strings.SplitSeq(paths, string(os.PathListSeparator)) {
-						stopErr := errors.New("stop")
-						err := filepath.Walk(dir, func(path string, d fs.FileInfo, err error) error {
-							if err != nil {
-								return nil
-							}
-							if subCmd == d.Name() {
-								mode := d.Mode()
-								if mode.IsRegular() && (mode&0111 != 0) {
-									found = true
-									fmt.Fprintf(os.Stdout, "%s is %s\n", subCmd, dir)
-									return stopErr
-								}
-							}
-							return nil
-						})
-						if err == stopErr {
-							break outer
+						full := filepath.Join(dir, subCmd)
+						stat, err := os.Stat(full)
+						if err != nil {
+							continue
+						}
+						mode := stat.Mode()
+						if !mode.IsRegular() && mode&os.ModeSymlink == 0 {
+							continue
+						}
+						if mode&0111 != 0 { // executable for someone
+							found = true
+							fmt.Fprintf(os.Stdout, "%s is %s\n", subCmd, full)
+							break
 						}
 					}
+
+					// outer:
+					// 	for dir := range strings.SplitSeq(paths, string(os.PathListSeparator)) {
+					// 		stopErr := errors.New("stop")
+					// 		err := filepath.Walk(dir, func(path string, d fs.FileInfo, err error) error {
+					// 			if err != nil {
+					// 				return nil
+					// 			}
+					// 			if subCmd == d.Name() {
+					// 				fmt.Println(d.Name())
+					// 				mode := d.Mode()
+					// 				if mode.IsRegular() || mode&os.ModeSymlink == 0 {
+					// 					found = true
+					// 					fmt.Fprintf(os.Stdout, "%s is %s\n", subCmd, dir)
+					// 					return stopErr
+					// 				}
+					// 			}
+					// 			return nil
+					// 		})
+					// 		if err == stopErr {
+					// 			break outer
+					// 		}
+					// 	}
 
 					if !found {
 						fmt.Fprintf(os.Stdout, "%s: not found\n", subCmd)
