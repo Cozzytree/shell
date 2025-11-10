@@ -60,7 +60,14 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 			outPutChan <- fmt.Appendf(nil, "%s\n", dir)
 		}
 	case "echo":
-		outPutChan <- fmt.Appendf(nil, "%s\n", strings.Join(cmd.Args, " "))
+		buff := make([]byte, 1)
+		for _, arg := range cmd.Args {
+			arg = strings.TrimPrefix(arg, "'")
+			arg = strings.TrimSuffix(arg, "'")
+			buff = append(buff, fmt.Appendf(nil, "%s ", arg)...)
+		}
+		buff = append(buff, '\n')
+		outPutChan <- buff
 	case "exit":
 		if len(cmd.Args) == 1 {
 			code, err := strconv.Atoi(cmd.Args[0])
