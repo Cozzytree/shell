@@ -41,8 +41,8 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 		destination := cmd.Args[0]
 		switch destination {
 		case "~":
-			getUser := os.Getenv("USER")
-			_ = os.Chdir(fmt.Sprintf("/home/%s", getUser))
+			home := os.Getenv("HOME")
+			_ = os.Chdir(home)
 		case "/":
 			os.Chdir(destination)
 		default:
