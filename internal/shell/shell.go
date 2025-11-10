@@ -10,6 +10,12 @@ import (
 	"strings"
 )
 
+var builtins = map[string]bool{
+	"echo": true,
+	"exit": true,
+	"type": true,
+}
+
 type Shell struct {
 	reader *bufio.Reader
 	input  *CommmandReader
@@ -33,6 +39,16 @@ func (s *Shell) Run() {
 		parseCmd := ParseCommand(line)
 
 		switch parseCmd.Name {
+		case "type":
+			if len(parseCmd.Args) > 0 {
+				subCmd := parseCmd.Args[0]
+				e := builtins[subCmd]
+				if e {
+					fmt.Fprintf(os.Stdout, "%s is a shell builtin\n", subCmd)
+				} else {
+					fmt.Fprintf(os.Stdout, "%s: not found\n", subCmd)
+				}
+			}
 		case "echo":
 			fmt.Fprintf(os.Stdout, "%s\n", strings.Join(parseCmd.Args, " "))
 		case "exit":
