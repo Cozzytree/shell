@@ -28,6 +28,30 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 				}
 			}
 		}
+	case "cd":
+		if len(cmd.Args) == 0 {
+			fmt.Fprintf(os.Stderr, "%s\n", "not enough arguements")
+			break
+		}
+		// dir, err := os.Getwd()
+		// if err != nil {
+		// 	fmt.Fprintf(os.Stderr, "%s\n", err.Error())
+		// 	break
+		// }
+		destination := cmd.Args[0]
+		switch destination {
+		case "~":
+			getUser := os.Getenv("USER")
+			_ = os.Chdir(fmt.Sprintf("/home/%s", getUser))
+		case "/":
+			os.Chdir(destination)
+		default:
+			err := os.Chdir(destination)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "%s: %s: No such file or directory\n", cmd.Name, destination)
+			}
+		}
+
 	case "pwd":
 		dir, err := os.Getwd()
 		if err != nil {

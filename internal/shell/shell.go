@@ -14,6 +14,7 @@ var builtins = map[string]bool{
 	"exit": true,
 	"type": true,
 	"pwd":  true,
+	"cd":   true,
 }
 
 type Shell struct {
