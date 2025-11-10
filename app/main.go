@@ -8,8 +8,8 @@ import (
 )
 
 func main() {
-	// Non-interactive mode (CodeCrafters test)
 	if len(os.Args) > 1 {
+		// Non-interactive mode (CodeCrafters test)
 		cmd := shell.ParsedCommand{
 			Name: os.Args[1],
 			Args: os.Args[2:],
@@ -24,7 +24,7 @@ func main() {
 		for data := range outputChan {
 			fmt.Fprintf(os.Stdout, "%s", data)
 		}
-		return // ✅ Exit after one command, don’t run shell loop
+		return
 	}
 
 	s := shell.NewShell(os.Stdout)

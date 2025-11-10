@@ -3,6 +3,7 @@ package shell
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -35,25 +36,27 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 			os.Exit(0)
 		}
 	default:
-		_, ok := findProgram(cmd.Name)
+		fullPath, ok := findProgram(cmd.Name)
 		if ok {
 			outPutByte := fmt.Appendf(nil,
 				"Program was passed %d args (including program name).\n",
 				len(cmd.Args)+1,
 			)
+
 			outPutByte = append(outPutByte, fmt.Appendf(nil, "Arg #0 (program name): %s\n", cmd.Name)...)
 			for i, a := range cmd.Args {
 				outPutByte = append(outPutByte, fmt.Appendf(nil, "Arg #%d: %s\n", i+1, a)...)
 			}
 
-			// cmd := exec.Command(fullPath, cmd.Args...)
-			// output, err := cmd.CombinedOutput()
-			// if err != nil {
-			// 	fmt.Fprintf(os.Stderr, "error: %v\n", err)
-			// }
+			execCmd := exec.Command(fullPath, cmd.Args...)
 
-			// outPutChan <- output
-			outPutChan <- outPutByte
+			output, err := execCmd.CombinedOutput()
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "error: %v\n", err)
+			}
+			outPutByte = append(outPutByte, output...)
+
+			outPutChan <- output
 		} else {
 			outPutChan <- fmt.Appendf(nil, "%s: command not found\n", cmd.Name)
 		}

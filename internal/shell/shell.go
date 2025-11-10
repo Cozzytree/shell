@@ -2,6 +2,7 @@ package shell
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -42,6 +43,9 @@ func (s *Shell) Run() {
 		s.output <- []byte("$ ")
 		line, err := s.input.Read()
 		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return
+			}
 			log.Fatal(err)
 		}
 
