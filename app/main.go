@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"strings"
 )
 
 // Ensures gofmt doesn't remove the "fmt" and "os" imports in stage 1 (feel free to remove this!)
@@ -17,9 +16,9 @@ func main() {
 	fmt.Fprint(os.Stdout, "$ ")
 
 	reader := bufio.NewReader(os.Stdin)
-	line, err := reader.ReadBytes('\n')
+	commad, err := reader.ReadBytes('\n')
 	if err != nil {
 		log.Fatal("error reading line", err)
 	}
-	fmt.Printf("%s command not found\n", strings.TrimSuffix(string(line), "\n"))
+	fmt.Printf("%s: command not found\n", string(commad[:len(commad)-1]))
 }
