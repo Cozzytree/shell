@@ -13,17 +13,23 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 	switch cmd.Name {
 	case "type":
 		if len(cmd.Args) > 0 {
-			subCmd := cmd.Args[0]
-
-			path, ok := findProgram(subCmd)
-			if ok {
-				outPutChan <- fmt.Appendf(nil, "%s is %s\n", subCmd, path)
+			b := builtins[cmd.Args[0]]
+			if b {
+				outPutChan <- fmt.Appendf(nil, "%s is a shell builtin\n", cmd.Args[0])
 			} else {
-				outPutChan <- fmt.Appendf(nil, "%s: not found\n", subCmd)
+
+				subCmd := cmd.Args[0]
+
+				path, ok := findProgram(subCmd)
+				if ok {
+					outPutChan <- fmt.Appendf(nil, "%s is %s\n", subCmd, path)
+				} else {
+					outPutChan <- fmt.Appendf(nil, "%s: not found\n", subCmd)
+				}
 			}
 		}
-	// case "echo":
-	// 	outPutChan <- fmt.Appendf(nil, "%s\n", strings.Join(cmd.Args, " "))
+	case "echo":
+		outPutChan <- fmt.Appendf(nil, "%s\n", strings.Join(cmd.Args, " "))
 	case "exit":
 		if len(cmd.Args) == 1 {
 			code, err := strconv.Atoi(cmd.Args[0])
@@ -38,25 +44,27 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 	default:
 		fullPath, ok := findProgram(cmd.Name)
 		if ok {
-			outPutByte := fmt.Appendf(nil,
-				"Program was passed %d args (including program name).\n",
-				len(cmd.Args)+1,
-			)
+			// outPutByte := fmt.Appendf(nil,
+			// 	"Program was passed %d args (including program name).\n",
+			// 	len(cmd.Args)+1,
+			// )
 
-			outPutByte = append(outPutByte, fmt.Appendf(nil, "Arg #0 (program name): %s\n", cmd.Name)...)
-			for i, a := range cmd.Args {
-				outPutByte = append(outPutByte, fmt.Appendf(nil, "Arg #%d: %s\n", i+1, a)...)
-			}
+			// outPutByte = append(outPutByte, fmt.Appendf(nil, "Arg #0 (program name): %s\n", cmd.Name)...)
+			// for i, a := range cmd.Args {
+			// 	outPutByte = append(outPutByte, fmt.Appendf(nil, "Arg #%d: %s\n", i+1, a)...)
+			// }
 
 			execCmd := exec.Command(fullPath, cmd.Args...)
+			// Override the first argument to be the program name only
+			execCmd.Args = append([]string{cmd.Name}, cmd.Args...)
 
-			output, err := execCmd.CombinedOutput()
+			execCmd.Stdout = os.Stdout
+			execCmd.Stderr = os.Stderr
+			err := execCmd.Run()
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "error: %v\n", err)
 			}
-			outPutByte = append(outPutByte, output...)
-
-			outPutChan <- output
+			// outPutByte = append(outPutByte, output...)
 		} else {
 			outPutChan <- fmt.Appendf(nil, "%s: command not found\n", cmd.Name)
 		}
