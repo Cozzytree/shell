@@ -28,6 +28,13 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 				}
 			}
 		}
+	case "pwd":
+		dir, err := os.Getwd()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "%s\n", err.Error())
+		} else {
+			outPutChan <- fmt.Appendf(nil, "%s\n", dir)
+		}
 	case "echo":
 		outPutChan <- fmt.Appendf(nil, "%s\n", strings.Join(cmd.Args, " "))
 	case "exit":
