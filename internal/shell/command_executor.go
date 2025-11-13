@@ -80,7 +80,7 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 
 			pipeArgIndex := -1
 			for i, a := range cmd.Args {
-				if a == ">" || a == "1>" || a == "2>" || a == "&>" || a == ">>" || a == "1>>" {
+				if a == ">" || a == "1>" || a == "2>" || a == "&>" || a == ">>" || a == "1>>" || a == "2>>" {
 					pipeArgIndex = i
 					break
 				}
@@ -121,7 +121,7 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 				// 2. Determine file flags based on the redirection token
 				fileFlags := os.O_WRONLY | os.O_CREATE
 
-				if pipe == ">>" || pipe == "1>>" {
+				if pipe == ">>" || pipe == "1>>" || pipe == "2>>" {
 					// Use append mode for '>>' or '1>>'
 					fileFlags |= os.O_APPEND
 				} else {
