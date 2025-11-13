@@ -33,11 +33,7 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 			fmt.Fprintf(os.Stderr, "%s\n", "not enough arguements")
 			break
 		}
-		// dir, err := os.Getwd()
-		// if err != nil {
-		// 	fmt.Fprintf(os.Stderr, "%s\n", err.Error())
-		// 	break
-		// }
+
 		destination := cmd.Args[0]
 		switch destination {
 		case "~":
@@ -62,8 +58,6 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 	case "echo":
 		buff := make([]byte, 1)
 		for _, arg := range cmd.Args {
-			arg = strings.TrimPrefix(arg, "'")
-			arg = strings.TrimSuffix(arg, "'")
 			buff = append(buff, fmt.Appendf(nil, "%s ", arg)...)
 		}
 		buff = append(buff, '\n')
