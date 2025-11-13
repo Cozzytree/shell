@@ -80,7 +80,7 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 
 			pipeArgIndex := -1
 			for i, a := range cmd.Args {
-				if a == ">" || a == "1>" || a == "2>" || a == "&>" {
+				if a == ">" || a == "1>" || a == "2>" || a == "&>" || a == ">>" || a == "1>>" {
 					pipeArgIndex = i
 					break
 				}
@@ -116,9 +116,20 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 					}
 				}
 
-				pipe := cmd.Args[pipeArgIndex]
+				pipe := cmd.Args[pipeArgIndex] // This holds the redirection token (e.g., ">", ">>", "2>")
 
-				f, err := os.OpenFile(outPutFile, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0644)
+				// 2. Determine file flags based on the redirection token
+				fileFlags := os.O_WRONLY | os.O_CREATE
+
+				if pipe == ">>" || pipe == "1>>" {
+					// Use append mode for '>>' or '1>>'
+					fileFlags |= os.O_APPEND
+				} else {
+					// Use truncate mode for '>', '1>', or '2>' (default behavior)
+					fileFlags |= os.O_TRUNC
+				}
+
+				f, err := os.OpenFile(outPutFile, fileFlags, 0644)
 				if err != nil {
 					fmt.Fprintf(os.Stderr, "err: %s\n", err.Error())
 					return
@@ -126,7 +137,7 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 				defer f.Close()
 
 				switch string(pipe[0]) {
-				case "1":
+				case "1", ">":
 					execCmd.Stdout = f
 					execCmd.Stderr = os.Stderr
 				case "2":
@@ -139,7 +150,6 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 					execCmd.Stdout = f
 					execCmd.Stderr = os.Stderr
 				}
-
 			} else {
 				execCmd.Stderr = os.Stderr
 				execCmd.Stdout = os.Stdout
