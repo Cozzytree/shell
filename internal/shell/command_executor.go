@@ -55,13 +55,13 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 		} else {
 			outPutChan <- fmt.Appendf(nil, "%s\n", dir)
 		}
-	case "echo":
-		buff := make([]byte, 1)
-		for _, arg := range cmd.Args {
-			buff = append(buff, fmt.Appendf(nil, "%s ", arg)...)
-		}
-		buff = append(buff, '\n')
-		outPutChan <- buff
+	// case "echo":
+	// 	buff := make([]byte, 1)
+	// 	for _, arg := range cmd.Args {
+	// 		buff = append(buff, fmt.Appendf(nil, "%s ", arg)...)
+	// 	}
+	// 	buff = append(buff, '\n')
+	// 	outPutChan <- buff
 	case "exit":
 		if len(cmd.Args) == 1 {
 			code, err := strconv.Atoi(cmd.Args[0])
@@ -76,27 +76,50 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 	default:
 		fullPath, ok := findProgram(cmd.Name)
 		if ok {
-			// outPutByte := fmt.Appendf(nil,
-			// 	"Program was passed %d args (including program name).\n",
-			// 	len(cmd.Args)+1,
-			// )
 
-			// outPutByte = append(outPutByte, fmt.Appendf(nil, "Arg #0 (program name): %s\n", cmd.Name)...)
-			// for i, a := range cmd.Args {
-			// 	outPutByte = append(outPutByte, fmt.Appendf(nil, "Arg #%d: %s\n", i+1, a)...)
-			// }
+			pipeArgIndex := -1
+			for i, a := range cmd.Args {
+				if a == ">" || a == "1>" {
+					pipeArgIndex = i
+					break
+				}
+			}
 
-			execCmd := exec.Command(fullPath, cmd.Args...)
-			// Override the first argument to be the program name only
-			execCmd.Args = append([]string{cmd.Name}, cmd.Args...)
+			var progArgs []string
+			var outPutFile string
+			var redirectionFound bool = pipeArgIndex != -1
+			if redirectionFound {
+				progArgs = cmd.Args[:pipeArgIndex]
+				if pipeArgIndex+1 <= len(cmd.Args) {
+					outPutFile = cmd.Args[pipeArgIndex+1]
+				} else {
+					// Handle error: redirection operator not followed by a filename
+					fmt.Fprintln(os.Stderr, "bash: syntax error: expected file name after '>'")
+					return
+				}
+			} else {
+				progArgs = cmd.Args
+			}
 
+			execCmd := exec.Command(fullPath, progArgs...)
+			execCmd.Args = append([]string{cmd.Name}, progArgs...)
 			execCmd.Stdout = os.Stdout
 			execCmd.Stderr = os.Stderr
+
+			if redirectionFound {
+				f, err := os.OpenFile(outPutFile, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0644)
+				if err != nil {
+					fmt.Fprintf(os.Stderr, "bash: %s: %v\n", outPutFile, err)
+					return
+				}
+				defer f.Close()
+				execCmd.Stdout = f
+			}
+
 			err := execCmd.Run()
 			if err != nil {
-				fmt.Fprintf(os.Stderr, "error: %v\n", err)
+				return
 			}
-			// outPutByte = append(outPutByte, output...)
 		} else {
 			outPutChan <- fmt.Appendf(nil, "%s: command not found\n", cmd.Name)
 		}
