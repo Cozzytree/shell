@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -79,7 +80,7 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 
 			pipeArgIndex := -1
 			for i, a := range cmd.Args {
-				if a == ">" || a == "1>" {
+				if a == ">" || a == "1>" || a == "2>" || a == "&>" {
 					pipeArgIndex = i
 					break
 				}
@@ -103,17 +104,46 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 
 			execCmd := exec.Command(fullPath, progArgs...)
 			execCmd.Args = append([]string{cmd.Name}, progArgs...)
-			execCmd.Stdout = os.Stdout
-			execCmd.Stderr = os.Stderr
 
 			if redirectionFound {
+				dir := filepath.Dir(outPutFile)
+				err := os.Mkdir(dir, 0755)
+				if err != nil {
+					if !errors.Is(err, os.ErrExist) {
+						// If directory creation fails (e.g., permission denied), exit.
+						fmt.Fprintf(os.Stderr, "bash: cannot create directory for %s: %v\n", outPutFile, err)
+						return
+					}
+				}
+
+				pipe := cmd.Args[pipeArgIndex]
+
 				f, err := os.OpenFile(outPutFile, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0644)
 				if err != nil {
-					fmt.Fprintf(os.Stderr, "bash: %s: %v\n", outPutFile, err)
+					fmt.Fprintf(os.Stderr, "err: %s\n", err.Error())
 					return
 				}
 				defer f.Close()
-				execCmd.Stdout = f
+
+				switch string(pipe[0]) {
+				case "1":
+					execCmd.Stdout = f
+					execCmd.Stderr = os.Stderr
+				case "2":
+					execCmd.Stderr = f
+					execCmd.Stdout = os.Stdout
+				case "&":
+					execCmd.Stderr = f
+					execCmd.Stdout = f
+				default:
+					execCmd.Stdout = f
+					execCmd.Stderr = os.Stderr
+				}
+
+			} else {
+				execCmd.Stderr = os.Stderr
+				execCmd.Stdout = os.Stdout
+				execCmd.Stdin = os.Stdin
 			}
 
 			err := execCmd.Run()
