@@ -29,28 +29,92 @@ type Shell struct {
 
 type CommandCompleter struct{}
 
+// func (c *CommandCompleter) Do(line []rune, pos int) (newLine [][]rune, length int) {
+// 	input := string(line)
+
+// 	for _, programPath := range listExecutableFiles() {
+// 		stat, err := os.Stat(programPath)
+// 		if err != nil {
+// 			return
+// 		}
+
+// 		if stat.IsDir() {
+// 			fs.WalkDir()
+// 		} else {
+
+// 		}
+// 	}
+
+// 	var matches [][]rune
+// 	for key := range builtins {
+// 		if strings.HasPrefix(key, input) {
+// 			suffix := []rune(key[len(input):])
+// 			suffix = append(suffix, ' ')
+// 			matches = append(matches, suffix)
+// 		}
+// 	}
+
+// 	if len(matches) == 1 && len(matches[0]) == 0 {
+// 		// exact match → append a space
+// 		return [][]rune{[]rune(" ")}, 0
+// 	}
+
+// 	if len(matches) > 0 {
+// 		return matches, 0 // append suffix
+// 	}
+
+// 	// no matches → bell
+// 	fmt.Print("\a")
+// 	return nil, 0
+// }
+
 func (c *CommandCompleter) Do(line []rune, pos int) (newLine [][]rune, length int) {
 	input := string(line)
+	matchesMap := make(map[string]struct{})
 
-	var matches [][]rune
 	for key := range builtins {
 		if strings.HasPrefix(key, input) {
-			suffix := []rune(key[len(input):])
-			suffix = append(suffix, ' ')
-			matches = append(matches, suffix)
+			matchesMap[key] = struct{}{}
 		}
 	}
 
-	if len(matches) == 1 && len(matches[0]) == 0 {
-		// exact match → append a space
-		return [][]rune{[]rune(" ")}, 0
+	pathEnv := os.Getenv("PATH")
+	for dir := range strings.SplitSeq(pathEnv, ":") {
+		files, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		for _, file := range files {
+			name := file.Name()
+			if !strings.HasPrefix(name, input) {
+				continue
+			}
+
+			info, err := file.Info()
+			if err != nil || info.IsDir() {
+				continue
+			}
+
+			// Check if executable
+			if info.Mode()&0111 != 0 {
+				matchesMap[name] = struct{}{}
+			}
+		}
+	}
+
+	// Convert map to slice of suffixes
+	var matches [][]rune
+	for match := range matchesMap {
+		suffix := []rune(match[len(input):])
+		suffix = append(suffix, ' ')
+		matches = append(matches, suffix)
 	}
 
 	if len(matches) > 0 {
 		return matches, 0 // append suffix
 	}
 
-	// no matches → bell
+	// 4️⃣ No matches → bell
 	fmt.Print("\a")
 	return nil, 0
 }

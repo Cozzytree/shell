@@ -199,9 +199,13 @@ func ensureDirForFile(path string) error {
 	return os.MkdirAll(dir, 0755)
 }
 
-func findProgram(programName string) (string, bool) {
+func listExecutableFiles() []string {
 	paths := os.Getenv("PATH")
-	for dir := range strings.SplitSeq(paths, string(os.PathListSeparator)) {
+	return strings.Split(paths, string(os.PathListSeparator))
+}
+
+func findProgram(programName string) (string, bool) {
+	for _, dir := range listExecutableFiles() {
 		full := filepath.Join(dir, programName)
 		stat, err := os.Stat(full)
 		if err != nil {
@@ -215,5 +219,19 @@ func findProgram(programName string) (string, bool) {
 			return full, true
 		}
 	}
+	// for dir := range strings.SplitSeq(paths, string(os.PathListSeparator)) {
+	// 	full := filepath.Join(dir, programName)
+	// 	stat, err := os.Stat(full)
+	// 	if err != nil {
+	// 		continue
+	// 	}
+	// 	mode := stat.Mode()
+	// 	if !mode.IsRegular() && mode&os.ModeSymlink == 0 {
+	// 		continue
+	// 	}
+	// 	if mode&0111 != 0 { // executable for someone
+	// 		return full, true
+	// 	}
+	// }
 	return "", false
 }
