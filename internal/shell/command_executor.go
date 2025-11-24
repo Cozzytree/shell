@@ -1,8 +1,8 @@
 package shell
 
 import (
-	"errors"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,19 +16,23 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 		if len(cmd.Args) > 0 {
 			b := builtins[cmd.Args[0]]
 			if b {
-				outPutChan <- fmt.Appendf(nil, "%s is a shell builtin\n", cmd.Args[0])
+				fmt.Fprintf(os.Stdout, "%s is a shell builtin\n", cmd.Args[0])
+				// outPutChan <- fmt.Appendf(nil, "%s is a shell builtin\n", cmd.Args[0])
 			} else {
 
 				subCmd := cmd.Args[0]
 
 				path, ok := findProgram(subCmd)
 				if ok {
-					outPutChan <- fmt.Appendf(nil, "%s is %s\n", subCmd, path)
+					fmt.Fprintf(os.Stdout, "%s is %s\n", subCmd, path)
+					// outPutChan <- fmt.Appendf(nil, "%s is %s\n", subCmd, path)
 				} else {
-					outPutChan <- fmt.Appendf(nil, "%s: not found\n", subCmd)
+					fmt.Fprintf(os.Stdout, "%s: not found\n", subCmd)
+					// outPutChan <- fmt.Appendf(nil, "%s: not found\n", subCmd)
 				}
 			}
 		}
+
 	case "cd":
 		if len(cmd.Args) == 0 {
 			fmt.Fprintf(os.Stderr, "%s\n", "not enough arguements")
@@ -54,15 +58,21 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "%s\n", err.Error())
 		} else {
-			outPutChan <- fmt.Appendf(nil, "%s\n", dir)
+			fmt.Fprintf(os.Stdout, "%s\n", dir)
+			// outPutChan <- fmt.Appendf(nil, "%s\n", dir)
 		}
+
 	// case "echo":
 	// 	buff := make([]byte, 1)
 	// 	for _, arg := range cmd.Args {
+	// 		arg = strings.TrimPrefix(arg, "'")
+	// 		arg = strings.TrimSuffix(arg, "'")
 	// 		buff = append(buff, fmt.Appendf(nil, "%s ", arg)...)
 	// 	}
 	// 	buff = append(buff, '\n')
-	// 	outPutChan <- buff
+	// 	// outPutChan <- buff
+	// 	fmt.Fprint(os.Stdin, string(buff))
+
 	case "exit":
 		if len(cmd.Args) == 1 {
 			code, err := strconv.Atoi(cmd.Args[0])
@@ -74,96 +84,119 @@ func CommandExecutor(cmd ParsedCommand, outPutChan chan<- []byte) {
 		} else {
 			os.Exit(0)
 		}
+
 	default:
 		fullPath, ok := findProgram(cmd.Name)
 		if ok {
+			redirectIndex := -1
+			redirectOp := ""
+			redirectFile := ""
 
-			pipeArgIndex := -1
+			// find redirect
 			for i, a := range cmd.Args {
-				if a == ">" || a == "1>" || a == "2>" || a == "&>" || a == ">>" || a == "1>>" || a == "2>>" {
-					pipeArgIndex = i
+				if a == ">" || a == ">>" || a == "1>" || a == "2>" || a == "1>>" || a == "2>>" {
+					redirectIndex = i
+					redirectOp = a
 					break
 				}
 			}
 
-			var progArgs []string
-			var outPutFile string
-			var redirectionFound bool = pipeArgIndex != -1
-			if redirectionFound {
-				progArgs = cmd.Args[:pipeArgIndex]
-				if pipeArgIndex+1 <= len(cmd.Args) {
-					outPutFile = cmd.Args[pipeArgIndex+1]
-				} else {
-					// Handle error: redirection operator not followed by a filename
-					fmt.Fprintln(os.Stderr, "bash: syntax error: expected file name after '>'")
+			// prepare redirection
+			if redirectIndex != -1 {
+				if redirectIndex+1 >= len(cmd.Args) {
+					fmt.Fprintf(os.Stderr, "missing file for redirection\n")
 					return
 				}
-			} else {
-				progArgs = cmd.Args
+
+				redirectFile = cmd.Args[redirectIndex+1]
+
+				if err := ensureDirForFile(redirectFile); err != nil {
+					log.Printf("failed to create dirs: %v", err)
+					return
+				}
+
+				// remove redirect tokens
+				cmd.Args = append(cmd.Args[:redirectIndex], cmd.Args[redirectIndex+2:]...)
 			}
 
-			execCmd := exec.Command(fullPath, progArgs...)
-			execCmd.Args = append([]string{cmd.Name}, progArgs...)
-
-			if redirectionFound {
-				dir := filepath.Dir(outPutFile)
-				err := os.Mkdir(dir, 0755)
-				if err != nil {
-					if !errors.Is(err, os.ErrExist) {
-						// If directory creation fails (e.g., permission denied), exit.
-						fmt.Fprintf(os.Stderr, "bash: cannot create directory for %s: %v\n", outPutFile, err)
-						return
-					}
-				}
-
-				pipe := cmd.Args[pipeArgIndex] // This holds the redirection token (e.g., ">", ">>", "2>")
-
-				// 2. Determine file flags based on the redirection token
-				fileFlags := os.O_WRONLY | os.O_CREATE
-
-				if pipe == ">>" || pipe == "1>>" || pipe == "2>>" {
-					// Use append mode for '>>' or '1>>'
-					fileFlags |= os.O_APPEND
+			// Open file if redirecting
+			var outFile *os.File
+			if redirectIndex != -1 {
+				flags := os.O_CREATE | os.O_WRONLY
+				if redirectOp == ">>" || redirectOp == "1>>" || redirectOp == "2>>" {
+					flags |= os.O_APPEND
 				} else {
-					// Use truncate mode for '>', '1>', or '2>' (default behavior)
-					fileFlags |= os.O_TRUNC
+					flags |= os.O_TRUNC
 				}
 
-				f, err := os.OpenFile(outPutFile, fileFlags, 0644)
+				f, err := os.OpenFile(redirectFile, flags, 0644)
 				if err != nil {
-					fmt.Fprintf(os.Stderr, "err: %s\n", err.Error())
+					log.Printf("failed to open file: %v", err)
 					return
 				}
+
+				outFile = f
 				defer f.Close()
+			}
 
-				switch string(pipe[0]) {
-				case "1", ">":
-					execCmd.Stdout = f
-					execCmd.Stderr = os.Stderr
-				case "2":
-					execCmd.Stderr = f
+			// Build argv, always: argv[0] = user-typed name
+			argv := append([]string{cmd.Name}, cmd.Args...)
+			// Execute command
+			execCmd := exec.Command(fullPath)
+			execCmd.Args = argv
+
+			// redirectFlag := cmd.Args[redirectIndex]
+
+			switch redirectOp {
+			case ">", "1>":
+				// redirect stdout only
+				if outFile != nil {
+					execCmd.Stdout = outFile
+				} else {
 					execCmd.Stdout = os.Stdout
-				case "&":
-					execCmd.Stderr = f
-					execCmd.Stdout = f
-				default:
-					execCmd.Stdout = f
+				}
+				execCmd.Stderr = os.Stderr
+
+			case ">>", "1>>":
+				// append stdout only
+				if outFile != nil {
+					execCmd.Stdout = outFile
+				}
+				execCmd.Stderr = os.Stderr
+
+			case "2>":
+				// redirect stderr only
+				if outFile != nil {
+					execCmd.Stderr = outFile
+				} else {
 					execCmd.Stderr = os.Stderr
 				}
-			} else {
-				execCmd.Stderr = os.Stderr
 				execCmd.Stdout = os.Stdout
-				execCmd.Stdin = os.Stdin
+
+			case "2>>":
+				// append stderr only
+				if outFile != nil {
+					execCmd.Stderr = outFile
+				} else {
+					execCmd.Stderr = os.Stderr
+				}
+				execCmd.Stdout = os.Stdout
+
+			default:
+				execCmd.Stdout = os.Stdout
+				execCmd.Stderr = os.Stderr
 			}
 
-			err := execCmd.Run()
-			if err != nil {
-				return
-			}
+			_ = execCmd.Run()
 		} else {
-			outPutChan <- fmt.Appendf(nil, "%s: command not found\n", cmd.Name)
+			fmt.Fprintf(os.Stdout, "%s: command not found\n", cmd.Name)
 		}
 	}
+}
+
+func ensureDirForFile(path string) error {
+	dir := filepath.Dir(path)
+	return os.MkdirAll(dir, 0755)
 }
 
 func findProgram(programName string) (string, bool) {

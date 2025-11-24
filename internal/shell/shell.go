@@ -7,6 +7,8 @@ import (
 	"io"
 	"log"
 	"os"
+
+	"github.com/chzyer/readline"
 )
 
 var builtins = map[string]bool{
@@ -18,21 +20,44 @@ var builtins = map[string]bool{
 }
 
 type Shell struct {
-	reader *bufio.Reader
-	input  *CommmandReader
-	output chan []byte
+	reader     *bufio.Reader
+	input      *CommmandReader
+	output     chan []byte
+	lineReader *readline.Instance
 }
 
+var completer = readline.NewPrefixCompleter(
+	readline.PcItem("echo"),
+	readline.PcItem("exit"),
+	readline.PcItem("clear"),
+)
+
 func NewShell(r io.Reader) *Shell {
+	l, err := readline.NewEx(&readline.Config{
+		Prompt:            "\033[31m$\033[0m ",
+		InterruptPrompt:   "^C",
+		EOFPrompt:         "exit",
+		HistorySearchFold: true,
+		AutoComplete:      completer,
+	})
+	if err != nil {
+		log.Printf("err: %v", err)
+		os.Exit(1)
+	}
+
+	l.CaptureExitSignal()
+
 	return &Shell{
-		input:  InitCommandReader(r),
-		output: make(chan []byte),
+		input:      InitCommandReader(r),
+		output:     make(chan []byte),
+		lineReader: l,
 	}
 }
 
 func (s *Shell) Run() {
 	defer func() {
 		close(s.output)
+		s.lineReader.Close()
 	}()
 
 	go func() {
@@ -42,8 +67,7 @@ func (s *Shell) Run() {
 	}()
 
 	for {
-		s.output <- []byte("$ ")
-		line, err := s.input.Read()
+		str, err := s.lineReader.Readline()
 		if err != nil {
 			if errors.Is(err, io.EOF) {
 				return
@@ -51,7 +75,7 @@ func (s *Shell) Run() {
 			log.Fatal(err)
 		}
 
-		parseCmd := ParseCommand(line)
+		parseCmd := ParseCommand(str)
 		CommandExecutor(parseCmd, s.output)
 	}
 }
