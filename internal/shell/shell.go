@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"strings"
 
 	"github.com/chzyer/readline"
 )
@@ -26,6 +27,34 @@ type Shell struct {
 	lineReader *readline.Instance
 }
 
+type CommandCompleter struct{}
+
+func (c *CommandCompleter) Do(line []rune, pos int) (newLine [][]rune, length int) {
+	input := string(line)
+
+	var matches [][]rune
+	for key := range builtins {
+		if strings.HasPrefix(key, input) {
+			suffix := []rune(key[len(input):])
+			suffix = append(suffix, ' ')
+			matches = append(matches, suffix)
+		}
+	}
+
+	if len(matches) == 1 && len(matches[0]) == 0 {
+		// exact match → append a space
+		return [][]rune{[]rune(" ")}, 0
+	}
+
+	if len(matches) > 0 {
+		return matches, 0 // append suffix
+	}
+
+	// no matches → bell
+	fmt.Print("\a")
+	return nil, 0
+}
+
 var completer = readline.NewPrefixCompleter(
 	readline.PcItem("echo"),
 	readline.PcItem("exit"),
@@ -38,7 +67,7 @@ func NewShell(r io.Reader) *Shell {
 		InterruptPrompt:   "^C",
 		EOFPrompt:         "exit",
 		HistorySearchFold: true,
-		AutoComplete:      completer,
+		AutoComplete:      &CommandCompleter{},
 	})
 	if err != nil {
 		log.Printf("err: %v", err)
